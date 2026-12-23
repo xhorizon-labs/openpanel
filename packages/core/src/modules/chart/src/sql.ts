@@ -779,7 +779,7 @@ export function projectCardChartQuery(projectId: string): SqlFragment {
   return sql`SELECT
             uniqHLL12(profile_id) as value,
             toStartOfDay(created_at) as date,
-            sum(revenue * sign) as revenue
+            toFloat64(0) as revenue
         FROM ${sql.id(CHART_TABLE.sessions)}
         WHERE
             project_id = ${sql.string(projectId)} AND
@@ -791,9 +791,32 @@ export function projectCardChartQuery(projectId: string): SqlFragment {
         STEP INTERVAL 1 day`;
 }
 
+/**
+ * projectCard: daily revenue from `events`, matching the Overview tab.
+ * Reading `events` ensures server-side payment webhooks appear on the card
+ * even when no live session was active to credit `sessions.revenue`.
+ */
+export function projectCardRevenueChartQuery(projectId: string): SqlFragment {
+  return sql`SELECT
+            toStartOfDay(created_at) as date,
+            sum(revenue) as revenue
+        FROM ${sql.id(CHART_TABLE.events)}
+        WHERE
+            project_id = ${sql.string(projectId)} AND
+            name = 'revenue' AND
+            revenue > 0 AND
+            created_at >= now() - interval '3 month'
+        GROUP BY date`;
+}
+
 /** projectCard: rolling 3-month / 1-month / 1-day unique visitors and revenue. */
 export function projectCardMetricsQuery(projectId: string): SqlFragment {
-  return sql`SELECT uniqHLL12(if(created_at >= (now() - toIntervalMonth(3)), profile_id, null)) AS months_3, uniqHLL12(if(created_at >= (now() - toIntervalMonth(6)) AND created_at < (now() - toIntervalMonth(3)), profile_id, null)) AS months_3_prev, uniqHLL12(if(created_at >= (now() - toIntervalMonth(1)), profile_id, null)) AS month, uniqHLL12(if(created_at >= (now() - toIntervalDay(1)), profile_id, null)) AS day, uniqHLL12(if(created_at >= (now() - toIntervalDay(2)) AND created_at < (now() - toIntervalDay(1)), profile_id, null)) AS day_prev, sum(revenue * sign) as revenue FROM ${sql.id(CHART_TABLE.sessions)} WHERE project_id = ${sql.string(projectId)} AND created_at >= (now() - toIntervalMonth(6))`;
+  return sql`SELECT uniqHLL12(if(created_at >= (now() - toIntervalMonth(3)), profile_id, null)) AS months_3, uniqHLL12(if(created_at >= (now() - toIntervalMonth(6)) AND created_at < (now() - toIntervalMonth(3)), profile_id, null)) AS months_3_prev, uniqHLL12(if(created_at >= (now() - toIntervalMonth(1)), profile_id, null)) AS month, uniqHLL12(if(created_at >= (now() - toIntervalDay(1)), profile_id, null)) AS day, uniqHLL12(if(created_at >= (now() - toIntervalDay(2)) AND created_at < (now() - toIntervalDay(1)), profile_id, null)) AS day_prev, toFloat64(0) as revenue FROM ${sql.id(CHART_TABLE.sessions)} WHERE project_id = ${sql.string(projectId)} AND created_at >= (now() - toIntervalMonth(6))`;
+}
+
+/** projectCard: rolling 6-month revenue from `events`, matching Overview. */
+export function projectCardRevenueMetricsQuery(projectId: string): SqlFragment {
+  return sql`SELECT sum(revenue) as revenue FROM ${sql.id(CHART_TABLE.events)} WHERE project_id = ${sql.string(projectId)} AND name = 'revenue' AND revenue > 0 AND created_at >= (now() - toIntervalMonth(6))`;
 }
 
 export function eventNamesWithCountQuery(projectId: string): SqlFragment {

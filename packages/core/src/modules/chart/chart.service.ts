@@ -60,6 +60,8 @@ import {
   profilePropertyValuesQuery,
   projectCardChartQuery,
   projectCardMetricsQuery,
+  projectCardRevenueChartQuery,
+  projectCardRevenueMetricsQuery,
 } from './src/sql';
 
 export { rewriteProfilePropertyRefs } from './src/compiled';
@@ -268,22 +270,48 @@ export async function getProjectCard(
   trend: ProjectCardTrend;
 }> {
   const { timezone } = await getSettingsForProject(deps, projectId);
-  const [chart, [metrics]] = await Promise.all([
-    runQuery<ProjectCardChartRow>(
-      deps,
-      projectCardChartQuery(projectId),
-      timezone
-    ),
-    runQuery<ProjectCardMetrics>(
-      deps,
-      projectCardMetricsQuery(projectId),
-      timezone
-    ),
-  ]);
+  const [chart, [metrics], revenueChart, [revenueMetrics]] = await Promise.all(
+    [
+      runQuery<ProjectCardChartRow>(
+        deps,
+        projectCardChartQuery(projectId),
+        timezone
+      ),
+      runQuery<ProjectCardMetrics>(
+        deps,
+        projectCardMetricsQuery(projectId),
+        timezone
+      ),
+      runQuery<{ date: string; revenue: number }>(
+        deps,
+        projectCardRevenueChartQuery(projectId),
+        timezone
+      ),
+      runQuery<{ revenue: number }>(
+        deps,
+        projectCardRevenueMetricsQuery(projectId),
+        timezone
+      ),
+    ]
+  );
+
+  const revenueByDay = new Map<number, number>();
+  for (const row of revenueChart) {
+    revenueByDay.set(new Date(row.date).getTime(), Number(row.revenue) || 0);
+  }
 
   return {
-    chart: chart.map((row) => ({ ...row, date: new Date(row.date) })),
-    metrics,
+    chart: chart.map((row) => {
+      const date = new Date(row.date);
+      return {
+        ...row,
+        date,
+        revenue: revenueByDay.get(date.getTime()) ?? 0,
+      };
+    }),
+    metrics: metrics
+      ? { ...metrics, revenue: Number(revenueMetrics?.revenue) || 0 }
+      : undefined,
     trend: projectCardTrend(metrics),
   };
 }
