@@ -28,7 +28,7 @@ describe('projectCard revenue queries', () => {
       expect(rendered.query).toContain('FROM events');
       expect(rendered.query).toContain("name = 'revenue'");
       expect(rendered.query).toContain('revenue > 0');
-      expect(rendered.query).toContain('sum(revenue) as revenue');
+      expect(rendered.query).toContain('sum(revenue) as total_revenue');
       expect(Object.values(rendered.query_params)).toContain(projectId);
     }
     expect(chart.query).toContain('toStartOfDay(created_at) as date');

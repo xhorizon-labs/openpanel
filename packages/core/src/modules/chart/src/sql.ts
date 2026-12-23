@@ -795,11 +795,13 @@ export function projectCardChartQuery(projectId: string): SqlFragment {
  * projectCard: daily revenue from `events`, matching the Overview tab.
  * Reading `events` ensures server-side payment webhooks appear on the card
  * even when no live session was active to credit `sessions.revenue`.
+ * Aliased as `total_revenue` so ClickHouse 25.10 does not resolve
+ * `revenue > 0` in WHERE to the aggregate alias (Code 184).
  */
 export function projectCardRevenueChartQuery(projectId: string): SqlFragment {
   return sql`SELECT
             toStartOfDay(created_at) as date,
-            sum(revenue) as revenue
+            sum(revenue) as total_revenue
         FROM ${sql.id(CHART_TABLE.events)}
         WHERE
             project_id = ${sql.string(projectId)} AND
@@ -816,7 +818,7 @@ export function projectCardMetricsQuery(projectId: string): SqlFragment {
 
 /** projectCard: rolling 6-month revenue from `events`, matching Overview. */
 export function projectCardRevenueMetricsQuery(projectId: string): SqlFragment {
-  return sql`SELECT sum(revenue) as revenue FROM ${sql.id(CHART_TABLE.events)} WHERE project_id = ${sql.string(projectId)} AND name = 'revenue' AND revenue > 0 AND created_at >= (now() - toIntervalMonth(6))`;
+  return sql`SELECT sum(revenue) as total_revenue FROM ${sql.id(CHART_TABLE.events)} WHERE project_id = ${sql.string(projectId)} AND name = 'revenue' AND revenue > 0 AND created_at >= (now() - toIntervalMonth(6))`;
 }
 
 export function eventNamesWithCountQuery(projectId: string): SqlFragment {

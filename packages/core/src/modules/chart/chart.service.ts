@@ -282,12 +282,12 @@ export async function getProjectCard(
         projectCardMetricsQuery(projectId),
         timezone
       ),
-      runQuery<{ date: string; revenue: number }>(
+      runQuery<{ date: string; total_revenue: number }>(
         deps,
         projectCardRevenueChartQuery(projectId),
         timezone
       ),
-      runQuery<{ revenue: number }>(
+      runQuery<{ total_revenue: number }>(
         deps,
         projectCardRevenueMetricsQuery(projectId),
         timezone
@@ -297,7 +297,10 @@ export async function getProjectCard(
 
   const revenueByDay = new Map<number, number>();
   for (const row of revenueChart) {
-    revenueByDay.set(new Date(row.date).getTime(), Number(row.revenue) || 0);
+    revenueByDay.set(
+      new Date(row.date).getTime(),
+      Number(row.total_revenue) || 0
+    );
   }
 
   return {
@@ -310,7 +313,7 @@ export async function getProjectCard(
       };
     }),
     metrics: metrics
-      ? { ...metrics, revenue: Number(revenueMetrics?.revenue) || 0 }
+      ? { ...metrics, revenue: Number(revenueMetrics?.total_revenue) || 0 }
       : undefined,
     trend: projectCardTrend(metrics),
   };
